@@ -125,7 +125,18 @@ export default defineConfig({
           if (id.includes('vite/preload-helper') || id.includes('commonjsHelpers')) {
             return 'vendor-react';
           }
-          if (!id.includes('node_modules')) return undefined;
+          // Split large non-ad data registries out of the main entry bundle
+          if (!id.includes('node_modules')) {
+            const norm = id.replace(/\\/g, '/');
+            if (norm.includes('/lib/payments/')) return 'data-payments';
+            if (norm.includes('/lib/products/')) return 'data-products';
+            if (norm.includes('/lib/travel/')) return 'data-travel';
+            if (norm.includes('/lib/study/')) return 'data-study';
+            if (norm.includes('/lib/phones/')) return 'data-phones';
+            if (norm.includes('/lib/blog/')) return 'data-blog';
+            if (norm.includes('/lib/seo/toolPageContent')) return 'data-tool-content';
+            return undefined;
+          }
           if (id.includes('jspdf') || id.includes('pdf-lib') || id.includes('html2canvas')) {
             return 'vendor-pdf';
           }

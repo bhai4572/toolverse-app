@@ -250,8 +250,7 @@ export async function onRequest(context) {
   if (!kv || typeof kv.get !== 'function' || typeof kv.put !== 'function') {
     return jsonResponse(
       {
-        error:
-          'URL shortener storage is not configured on this deployment yet. Configure the SHORT_LINKS_KV Cloudflare KV binding to enable short links.',
+        error: 'Short link service is not configured',
         code: 'KV_NOT_CONFIGURED',
       },
       503
@@ -261,9 +260,12 @@ export async function onRequest(context) {
   const analyticsEnabled = isAnalyticsEnabled(env);
   const publicOrigin = resolvePublicOrigin(request, env);
 
-  // GET /api/shorten?code=<code> — read metadata & click count
+  // GET /api/shorten?health=1 — lightweight availability check (zero KV reads/writes)
   if (method === 'GET') {
     const reqUrl = new URL(request.url);
+    if (reqUrl.searchParams.get('health') === '1') {
+      return jsonResponse({ ok: true, analyticsEnabled }, 200);
+    }
     const code = (reqUrl.searchParams.get('code') || '').trim();
     if (!/^[a-zA-Z0-9_-]{3,30}$/.test(code)) {
       return jsonResponse({ error: 'Invalid short code format.' }, 400);

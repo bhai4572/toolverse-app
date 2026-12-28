@@ -156,7 +156,7 @@ export async function onRequest(context) {
         const headers = new Headers(res.headers);
         headers.set('content-type', 'text/html; charset=utf-8');
         headers.set('x-toolverse-shell', assetPath);
-        headers.set('cache-control', 'public, max-age=0, must-revalidate');
+        headers.set('cache-control', 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400');
         return new Response(res.body, { status: 200, headers });
       }
     } catch {

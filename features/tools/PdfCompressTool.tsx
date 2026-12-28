@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Upload,
   Download,
@@ -12,8 +12,9 @@ import {
   ShieldCheck,
   Building2,
   Plane,
+  XCircle,
 } from 'lucide-react';
-import { compressPdfFile } from '@/lib/pdf/engine';
+import { compressPdfFile, type PdfCompressStage } from '@/lib/pdf/engine';
 
 function fmt(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -35,9 +36,20 @@ const PRESET_PORTALS = [
 export function PdfCompressTool({ initialTargetKb }: PdfCompressToolProps) {
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
+  const [stage, setStage] = useState<PdfCompressStage | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [profile, setProfile] = useState<'balanced' | 'maximum'>('balanced');
   const [url, setUrl] = useState<string | null>(null);
-  const [stats, setStats] = useState<{ original: number; compressed: number } | null>(null);
-  const [targetKb, setTargetKb] = useState<number | null>(initialTargetKb || (initialTargetKb === 0 ? null : initialTargetKb ?? 200));
+  const [stats, setStats] = useState<{
+    original: number;
+    compressed: number;
+    pageCount: number;
+    message?: string;
+  } | null>(null);
+  const [targetKb, setTargetKb] = useState<number | null>(
+    initialTargetKb || (initialTargetKb === 0 ? null : initialTargetKb ?? 200)
+  );
+  const abortRef = useRef<AbortController | null>(null);
 
   const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
@@ -45,19 +57,50 @@ export function PdfCompressTool({ initialTargetKb }: PdfCompressToolProps) {
     setFile(f);
     setUrl(null);
     setStats(null);
+    setError(null);
+    setStage(null);
+  };
+
+  const cancel = () => {
+    abortRef.current?.abort();
   };
 
   const run = async () => {
     if (!file) return;
     setBusy(true);
+    setError(null);
+    setStats(null);
+    if (url) URL.revokeObjectURL(url);
+    setUrl(null);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     try {
-      const { bytes, originalSize, compressedSize } = await compressPdfFile(file);
-      setStats({ original: originalSize, compressed: compressedSize });
-      setUrl(URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' })));
-    } catch {
-      alert('Could not compress this PDF. It may be password-protected or corrupted.');
+      const res = await compressPdfFile(file, {
+        targetKb: targetKb ?? undefined,
+        profile,
+        maxAttempts: 5,
+        onProgress: (s) => setStage(s),
+        signal: controller.signal,
+      });
+      setStats({
+        original: res.originalSize,
+        compressed: res.compressedSize,
+        pageCount: res.pageCount,
+        message: res.message,
+      });
+      setUrl(URL.createObjectURL(new Blob([res.bytes as BlobPart], { type: 'application/pdf' })));
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Could not compress this PDF. It may be password-protected or corrupted.'
+      );
     } finally {
       setBusy(false);
+      setStage(null);
+      abortRef.current = null;
     }
   };
 
@@ -142,15 +185,58 @@ export function PdfCompressTool({ initialTargetKb }: PdfCompressToolProps) {
           </div>
           <p className="text-xs text-slate-500">Original file size: <span className="font-semibold text-slate-700 dark:text-slate-300">{fmt(file.size)}</span></p>
 
-          <button
-            type="button"
-            onClick={run}
-            disabled={busy}
-            className="btn-primary text-xs inline-flex items-center gap-2"
-          >
-            {busy ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Minimize2 className="w-4 h-4" />}
-            {busy ? 'Re-packing & Compressing…' : targetKb ? `Compress to ${targetKb} KB Target` : 'Compress PDF'}
-          </button>
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <span className="font-semibold text-slate-700 dark:text-slate-300">Compression mode:</span>
+            {(['balanced', 'maximum'] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                disabled={busy}
+                onClick={() => setProfile(mode)}
+                className={`px-3 py-1 rounded-lg border font-semibold capitalize ${
+                  profile === mode
+                    ? 'bg-brand-600 text-white border-brand-600'
+                    : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                }`}
+              >
+                {mode}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={run}
+              disabled={busy}
+              className="btn-primary text-xs inline-flex items-center gap-2"
+            >
+              {busy ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Minimize2 className="w-4 h-4" />}
+              {busy
+                ? stage
+                  ? `${stage}…`
+                  : 'Compressing…'
+                : targetKb
+                ? `Compress to ${targetKb} KB Target`
+                : 'Compress PDF'}
+            </button>
+            {busy && (
+              <button
+                type="button"
+                onClick={cancel}
+                className="btn-secondary text-xs inline-flex items-center gap-1.5 text-rose-600"
+              >
+                <XCircle className="w-4 h-4" /> Cancel
+              </button>
+            )}
+          </div>
+
+          {error && (
+            <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
 
           {stats && (
             <div className="space-y-3 pt-2">
@@ -166,7 +252,7 @@ export function PdfCompressTool({ initialTargetKb }: PdfCompressToolProps) {
                     <>
                       <AlertTriangle className="w-5 h-5 text-amber-600" />
                       <span className="text-amber-800 dark:text-amber-300">
-                        Reduced to {fmt(stats.compressed)} (Exceeds {targetKb} KB cap)
+                        {stats.message || `Reduced to ${fmt(stats.compressed)} (Exceeds ${targetKb} KB cap)`}
                       </span>
                     </>
                   ) : (
@@ -174,8 +260,8 @@ export function PdfCompressTool({ initialTargetKb }: PdfCompressToolProps) {
                       <CheckCircle className="w-5 h-5 text-emerald-600" />
                       <span className="text-emerald-800 dark:text-emerald-300">
                         {targetKb
-                          ? `Target Met: Reduced to ${fmt(stats.compressed)} (Under ${targetKb} KB cap)`
-                          : `Successfully Compressed to ${fmt(stats.compressed)}`}
+                          ? `Target Met: ${fmt(stats.compressed)} (Under ${targetKb} KB cap · ${stats.pageCount} pages preserved)`
+                          : `Compressed to ${fmt(stats.compressed)} (${stats.pageCount} pages preserved)`}
                       </span>
                     </>
                   )}

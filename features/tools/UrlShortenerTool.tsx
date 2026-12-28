@@ -36,6 +36,7 @@ export function UrlShortenerTool() {
   const [utmContent, setUtmContent] = useState('');
 
   const [isProcessing, setIsProcessing] = useState(false);
+  const [serviceUnavailable, setServiceUnavailable] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [currentLink, setCurrentLink] = useState<ShortLinkRecord | null>(null);
   const [qrCodeUrl, setQrCodeUrl] = useState<string | null>(null);
@@ -47,6 +48,15 @@ export function UrlShortenerTool() {
 
   useEffect(() => {
     setLinkHistory(getLocalShortLinks());
+    fetch('/api/shorten?health=1')
+      .then((res) => {
+        if (res.status === 503 || res.status === 404 || res.status === 405) {
+          setServiceUnavailable(true);
+        }
+      })
+      .catch(() => {
+        setServiceUnavailable(true);
+      });
   }, []);
 
   const handleShorten = async () => {
@@ -329,6 +339,13 @@ export function UrlShortenerTool() {
           </div>
         </div>
 
+        {serviceUnavailable && (
+          <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs rounded-lg flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 flex-shrink-0" />
+            <span>Service temporarily unavailable. Short link storage is not configured on this deployment yet.</span>
+          </div>
+        )}
+
         {error && (
           <div className="p-3 bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 text-xs rounded-lg flex items-center gap-2">
             <AlertCircle className="w-4 h-4 flex-shrink-0" /> {error}
@@ -338,8 +355,8 @@ export function UrlShortenerTool() {
         <button
           type="button"
           onClick={handleShorten}
-          disabled={isProcessing}
-          className="w-full btn-primary py-3 text-sm flex items-center justify-center gap-2"
+          disabled={isProcessing || serviceUnavailable}
+          className="w-full btn-primary py-3 text-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {isProcessing ? (
             <RefreshCw className="w-4 h-4 animate-spin" />

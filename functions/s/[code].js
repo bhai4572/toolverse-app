@@ -111,8 +111,8 @@ export async function onRequest(context) {
   if (!kv || typeof kv.get !== 'function') {
     return htmlPage(
       'Service Unavailable',
-      'URL Shortener Unavailable',
-      'Short link storage is not configured on this deployment yet.',
+      'Service Temporarily Unavailable',
+      'The short link service is temporarily unavailable. Please try again later.',
       503
     );
   }

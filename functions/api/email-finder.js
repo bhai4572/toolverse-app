@@ -97,7 +97,7 @@ const edgeMemory = {
     freeVerificationsUsed: 0,
     freeVerificationsLimit: 10,
     paidCreditsBalance: 0,
-    periodResetAt: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1).toISOString(),
+    periodResetAt: null,
   },
   logs: [],
   rateLimits: new Map(),
@@ -440,7 +440,10 @@ export async function onRequest(context) {
   if (request.method === 'GET') {
     return new Response(
       JSON.stringify({
-        credits: edgeMemory.credits,
+        credits: {
+          ...edgeMemory.credits,
+          periodResetAt: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1).toISOString(),
+        },
         recentLogs: edgeMemory.logs.slice(0, 50),
         cachedCompaniesCount: edgeMemory.companies.size,
         totalVerifiedEmailsCached: Array.from(edgeMemory.companies.values()).reduce((a, c) => a + (c.emails?.length || 0), 0),

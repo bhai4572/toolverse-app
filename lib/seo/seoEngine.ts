@@ -333,166 +333,169 @@ export function performOnPageAudit(input: {
 }
 
 /**
- * Keyword Research & Magic Explorer Simulation Engine
- * Generates keyword variations, search volume tiers, intent, CPC, and competition KD.
+ * Keyword Idea & Intent Modifier Generator (Local)
+ * Generates keyword variations and search-intent labels locally.
+ * Third-party metrics (search volume, KD%, CPC) are NOT fabricated.
  */
 export interface KeywordItem {
   keyword: string;
-  searchVolume: number;
-  keywordDifficulty: number; // 0 - 100
-  cpc: number; // in USD
+  searchVolume: number | null;
+  keywordDifficulty: number | null;
+  cpc: number | null;
   intent: 'Informational' | 'Commercial' | 'Transactional' | 'Navigational';
-  serpFeatures: string[];
-  competitiveDensity: 'Low' | 'Medium' | 'High';
+  dataSource: 'Calculated locally';
 }
 
 export function generateKeywordData(seed: string): {
+  dataSource: 'Calculated locally';
+  thirdPartyMetricsAvailable: false;
+  notice: string;
   summary: {
     totalKeywords: number;
-    avgVolume: number;
-    avgKd: number;
-    avgCpc: number;
+    avgVolume: null;
+    avgKd: null;
+    avgCpc: null;
     intentBreakdown: Record<string, number>;
   };
   keywords: KeywordItem[];
 } {
+  const notice = 'Live data unavailable. This tool does not estimate third-party metrics.';
   const cleanSeed = seed.trim().toLowerCase();
   if (!cleanSeed) {
     return {
-      summary: { totalKeywords: 0, avgVolume: 0, avgKd: 0, avgCpc: 0, intentBreakdown: {} },
+      dataSource: 'Calculated locally',
+      thirdPartyMetricsAvailable: false,
+      notice,
+      summary: { totalKeywords: 0, avgVolume: null, avgKd: null, avgCpc: null, intentBreakdown: {} },
       keywords: [],
     };
   }
 
-  const seedHash = cleanSeed.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0);
-  const baseVolume = 1200 + (seedHash % 8500);
-
   const modifiers = [
-    { prefix: 'best', suffix: '', intent: 'Commercial' as const, kdMod: 15, cpcMod: 1.4 },
-    { prefix: 'how to', suffix: '', intent: 'Informational' as const, kdMod: -10, cpcMod: 0.7 },
-    { prefix: 'free', suffix: 'online', intent: 'Transactional' as const, kdMod: 8, cpcMod: 0.9 },
-    { prefix: '', suffix: 'alternative', intent: 'Commercial' as const, kdMod: 12, cpcMod: 2.1 },
-    { prefix: '', suffix: 'generator', intent: 'Transactional' as const, kdMod: 5, cpcMod: 1.1 },
-    { prefix: 'what is', suffix: '', intent: 'Informational' as const, kdMod: -15, cpcMod: 0.5 },
-    { prefix: '', suffix: 'checker free', intent: 'Transactional' as const, kdMod: 10, cpcMod: 1.3 },
-    { prefix: 'top 10', suffix: '', intent: 'Commercial' as const, kdMod: 20, cpcMod: 1.6 },
-    { prefix: '', suffix: 'tutorial 2026', intent: 'Informational' as const, kdMod: -8, cpcMod: 0.8 },
-    { prefix: '', suffix: 'pricing', intent: 'Commercial' as const, kdMod: 25, cpcMod: 2.8 },
-    { prefix: 'cheap', suffix: 'tool', intent: 'Commercial' as const, kdMod: 14, cpcMod: 1.9 },
-    { prefix: '', suffix: 'download for pc', intent: 'Transactional' as const, kdMod: 18, cpcMod: 1.2 },
-    { prefix: 'why use', suffix: '', intent: 'Informational' as const, kdMod: -12, cpcMod: 0.6 },
-    { prefix: '', suffix: 'vs competitors', intent: 'Commercial' as const, kdMod: 22, cpcMod: 2.4 },
-    { prefix: 'easy', suffix: 'guide', intent: 'Informational' as const, kdMod: -14, cpcMod: 0.65 },
-    { prefix: '', suffix: 'login portal', intent: 'Navigational' as const, kdMod: 35, cpcMod: 1.5 },
+    { prefix: 'best', suffix: '', intent: 'Commercial' as const },
+    { prefix: 'how to', suffix: '', intent: 'Informational' as const },
+    { prefix: 'free', suffix: 'online', intent: 'Transactional' as const },
+    { prefix: '', suffix: 'alternative', intent: 'Commercial' as const },
+    { prefix: '', suffix: 'generator', intent: 'Transactional' as const },
+    { prefix: 'what is', suffix: '', intent: 'Informational' as const },
+    { prefix: '', suffix: 'checker free', intent: 'Transactional' as const },
+    { prefix: 'top 10', suffix: '', intent: 'Commercial' as const },
+    { prefix: '', suffix: 'tutorial', intent: 'Informational' as const },
+    { prefix: '', suffix: 'pricing', intent: 'Commercial' as const },
+    { prefix: 'cheap', suffix: 'tool', intent: 'Commercial' as const },
+    { prefix: '', suffix: 'without upload', intent: 'Transactional' as const },
+    { prefix: 'why use', suffix: '', intent: 'Informational' as const },
+    { prefix: '', suffix: 'vs competitors', intent: 'Commercial' as const },
+    { prefix: 'easy', suffix: 'guide', intent: 'Informational' as const },
+    { prefix: '', suffix: 'login portal', intent: 'Navigational' as const },
   ];
 
   const results: KeywordItem[] = [
     {
       keyword: cleanSeed,
-      searchVolume: baseVolume,
-      keywordDifficulty: Math.min(88, Math.max(22, 35 + (seedHash % 45))),
-      cpc: Number((0.85 + (seedHash % 300) / 100).toFixed(2)),
+      searchVolume: null,
+      keywordDifficulty: null,
+      cpc: null,
       intent: 'Commercial',
-      serpFeatures: ['Featured Snippet', 'People Also Ask', 'Knowledge Panel'],
-      competitiveDensity: 'High',
+      dataSource: 'Calculated locally',
     },
   ];
 
-  modifiers.forEach((m, idx) => {
+  modifiers.forEach((m) => {
     const kw = [m.prefix, cleanSeed, m.suffix].filter(Boolean).join(' ');
-    const kwHash = kw.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0);
-    const vol = Math.max(140, Math.round((baseVolume * (0.2 + (kwHash % 70) / 100))));
-    const kd = Math.min(95, Math.max(8, 25 + m.kdMod + (kwHash % 25)));
-    const cpc = Number(Math.max(0.2, (0.75 + (kwHash % 250) / 100) * m.cpcMod).toFixed(2));
-    
-    const possibleFeatures = ['Featured Snippet', 'People Also Ask', 'Video Carousel', 'SiteLinks', 'Local Pack'];
-    const features = possibleFeatures.slice(0, 1 + (kwHash % 3));
-
     results.push({
       keyword: kw,
-      searchVolume: vol,
-      keywordDifficulty: kd,
-      cpc,
+      searchVolume: null,
+      keywordDifficulty: null,
+      cpc: null,
       intent: m.intent,
-      serpFeatures: features,
-      competitiveDensity: kd > 55 ? 'High' : kd > 30 ? 'Medium' : 'Low',
+      dataSource: 'Calculated locally',
     });
   });
 
-  // Calculate totals
   const totalKeywords = results.length;
-  const avgVolume = Math.round(results.reduce((a, b) => a + b.searchVolume, 0) / totalKeywords);
-  const avgKd = Math.round(results.reduce((a, b) => a + b.keywordDifficulty, 0) / totalKeywords);
-  const avgCpc = Number((results.reduce((a, b) => a + b.cpc, 0) / totalKeywords).toFixed(2));
-
   const intentBreakdown: Record<string, number> = {};
   results.forEach((k) => {
     intentBreakdown[k.intent] = (intentBreakdown[k.intent] || 0) + 1;
   });
 
   return {
-    summary: { totalKeywords, avgVolume, avgKd, avgCpc, intentBreakdown },
+    dataSource: 'Calculated locally',
+    thirdPartyMetricsAvailable: false,
+    notice,
+    summary: { totalKeywords, avgVolume: null, avgKd: null, avgCpc: null, intentBreakdown },
     keywords: results,
   };
 }
 
 /**
- * Backlink & Link Profile Analyzer
+ * Backlink List Analyzer (Local)
+ * Computes real referring domains and TLD counts from user-pasted backlink URLs.
+ * Third-party authority metrics (DR, UR, live backlink index) are NOT fabricated.
  */
 export interface BacklinkAnalysis {
-  domainRating: number;
-  urlRating: number;
+  dataSource: 'Calculated locally';
+  thirdPartyMetricsAvailable: false;
+  notice: string;
+  domainRating: null;
+  urlRating: null;
   referringDomains: number;
   totalBacklinks: number;
-  dofollowRatio: number;
-  toxicLinkScore: number;
-  anchorTextDistribution: Array<{ text: string; percentage: number; count: number }>;
-  topTldBreakdown: Array<{ tld: string; percentage: number }>;
+  dofollowRatio: null;
+  toxicLinkScore: null;
+  topTldBreakdown: Array<{ tld: string; count: number; percentage: number }>;
+  uniqueDomains: string[];
 }
 
 export function analyzeBacklinkProfile(input: {
   domainOrUrl: string;
   pastedLinks?: string;
 }): BacklinkAnalysis {
-  const clean = input.domainOrUrl.toLowerCase().replace(/https?:\/\//, '').replace(/\/.*$/, '');
-  const hash = clean.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0);
+  const notice = 'Live data unavailable. This tool does not estimate third-party metrics.';
+  const lines = (input.pastedLinks || '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
 
-  let totalBacklinks = 450 + (hash * 37) % 18000;
-  let referringDomains = Math.round(totalBacklinks / (4 + (hash % 12)));
-  let dofollowRatio = 72 + (hash % 20);
-  let toxicLinkScore = 8 + (hash % 18);
+  const domainCounts = new Map<string, number>();
+  const tldCounts = new Map<string, number>();
+  let validCount = 0;
 
-  const lines = (input.pastedLinks || '').split('\n').map((l) => l.trim()).filter(Boolean);
-  if (lines.length > 0) {
-    totalBacklinks = lines.length;
-    const uniqueDomains = new Set(lines.map((l) => l.replace(/https?:\/\//, '').split('/')[0]));
-    referringDomains = uniqueDomains.size;
+  for (const line of lines) {
+    try {
+      const normalized = /^https?:\/\//i.test(line) ? line : `https://${line}`;
+      const host = new URL(normalized).hostname.toLowerCase().replace(/^www\./, '');
+      if (!host || !host.includes('.')) continue;
+      validCount += 1;
+      domainCounts.set(host, (domainCounts.get(host) || 0) + 1);
+      const tld = `.${host.split('.').pop()}`;
+      tldCounts.set(tld, (tldCounts.get(tld) || 0) + 1);
+    } catch {
+      // skip invalid lines
+    }
   }
 
-  const domainRating = Math.min(88, Math.max(12, 28 + (hash % 45)));
-  const urlRating = Math.min(85, Math.max(10, domainRating - 6 + (hash % 15)));
+  const topTldBreakdown = [...tldCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8)
+    .map(([tld, count]) => ({
+      tld,
+      count,
+      percentage: validCount > 0 ? Math.round((count / validCount) * 100) : 0,
+    }));
 
   return {
-    domainRating,
-    urlRating,
-    referringDomains,
-    totalBacklinks,
-    dofollowRatio,
-    toxicLinkScore,
-    anchorTextDistribution: [
-      { text: clean, percentage: 42, count: Math.round(totalBacklinks * 0.42) },
-      { text: `visit ${clean}`, percentage: 21, count: Math.round(totalBacklinks * 0.21) },
-      { text: 'click here', percentage: 14, count: Math.round(totalBacklinks * 0.14) },
-      { text: 'website', percentage: 11, count: Math.round(totalBacklinks * 0.11) },
-      { text: 'source link', percentage: 12, count: Math.round(totalBacklinks * 0.12) },
-    ],
-    topTldBreakdown: [
-      { tld: '.com', percentage: 54 },
-      { tld: '.org', percentage: 18 },
-      { tld: '.net', percentage: 12 },
-      { tld: '.edu', percentage: 8 },
-      { tld: '.io / other', percentage: 8 },
-    ],
+    dataSource: 'Calculated locally',
+    thirdPartyMetricsAvailable: false,
+    notice,
+    domainRating: null,
+    urlRating: null,
+    referringDomains: domainCounts.size,
+    totalBacklinks: validCount,
+    dofollowRatio: null,
+    toxicLinkScore: null,
+    topTldBreakdown,
+    uniqueDomains: [...domainCounts.keys()],
   };
 }
 

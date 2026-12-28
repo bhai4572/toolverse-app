@@ -141,8 +141,12 @@ export function buildOrganizationNode(): Record<string, unknown> {
     '@type': 'Organization',
     '@id': ORGANIZATION_ID,
     name: 'ToolVerse',
-    alternateName: ['Tools Verse', 'Toolverse App'],
     url: `${SITE_URL}/`,
+    sameAs: [
+      'https://github.com/bhai4572/toolverse-app',
+      'https://www.saashub.com/toolverse',
+      'https://launcholio.com/product/toolverse',
+    ],
     logo: {
       '@type': 'ImageObject',
       '@id': LOGO_ID,
@@ -175,7 +179,6 @@ export function buildWebSiteNode(): Record<string, unknown> {
     '@id': WEBSITE_ID,
     url: `${SITE_URL}/`,
     name: 'ToolVerse',
-    alternateName: ['Tools Verse'],
     description:
       'Free privacy-first online tools for PDFs, images, calculators, writing, developers, and job search.',
     publisher: { '@id': ORGANIZATION_ID },

@@ -472,18 +472,24 @@ function KeywordResearchComponent({
   });
 
   const downloadCsv = () => {
-    const header = 'Keyword,Search Volume,KD (%),CPC ($),Search Intent,Competitive Density\n';
+    const header = 'Keyword,Search Intent,Data Source\n';
     const rows = filteredKeywords
-      .map(
-        (k) =>
-          `"${k.keyword}",${k.searchVolume},${k.keywordDifficulty},${k.cpc},"${k.intent}","${k.competitiveDensity}"`
-      )
+      .map((k) => `"${k.keyword}","${k.intent}","${k.dataSource}"`)
       .join('\n');
     handleDownload(`keywords-${seed.replace(/\s+/g, '-')}.csv`, header + rows, 'text/csv');
   };
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200">
+        <span>
+          <strong>Notice:</strong> {data.notice} Keyword variations and search-intent labels below are generated locally from your seed term.
+        </span>
+        <span className="px-2.5 py-0.5 rounded-full bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 font-semibold text-[11px] shrink-0">
+          Data source: {data.dataSource}
+        </span>
+      </div>
+
       {/* Search Input Bar */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
@@ -513,28 +519,22 @@ function KeywordResearchComponent({
       {/* SUMMARY STATS BAR */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="p-4 bg-slate-50 dark:bg-slate-900 border rounded-xl text-center">
-          <span className="text-[11px] text-slate-500 block uppercase font-bold">Total Keywords</span>
+          <span className="text-[11px] text-slate-500 block uppercase font-bold">Keyword Ideas</span>
           <span className="text-2xl font-black text-brand-600 dark:text-brand-400">
             {data.summary.totalKeywords}
           </span>
         </div>
         <div className="p-4 bg-slate-50 dark:bg-slate-900 border rounded-xl text-center">
-          <span className="text-[11px] text-slate-500 block uppercase font-bold">Avg Search Volume</span>
-          <span className="text-2xl font-black text-indigo-600 dark:text-indigo-400">
-            {data.summary.avgVolume.toLocaleString()} /mo
-          </span>
+          <span className="text-[11px] text-slate-500 block uppercase font-bold">Search Volume</span>
+          <span className="text-sm font-bold text-slate-500 dark:text-slate-400 mt-1 block">Unavailable</span>
         </div>
         <div className="p-4 bg-slate-50 dark:bg-slate-900 border rounded-xl text-center">
-          <span className="text-[11px] text-slate-500 block uppercase font-bold">Avg Keyword Difficulty</span>
-          <span className="text-2xl font-black text-amber-600 dark:text-amber-400">
-            {data.summary.avgKd}%
-          </span>
+          <span className="text-[11px] text-slate-500 block uppercase font-bold">Keyword Difficulty</span>
+          <span className="text-sm font-bold text-slate-500 dark:text-slate-400 mt-1 block">Unavailable</span>
         </div>
         <div className="p-4 bg-slate-50 dark:bg-slate-900 border rounded-xl text-center">
-          <span className="text-[11px] text-slate-500 block uppercase font-bold">Avg Estimated CPC</span>
-          <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
-            ${data.summary.avgCpc}
-          </span>
+          <span className="text-[11px] text-slate-500 block uppercase font-bold">Estimated CPC</span>
+          <span className="text-sm font-bold text-slate-500 dark:text-slate-400 mt-1 block">Unavailable</span>
         </div>
       </div>
 
@@ -580,11 +580,8 @@ function KeywordResearchComponent({
           <thead>
             <tr className="bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-b">
               <th className="p-3 font-bold">Keyword Variation</th>
-              <th className="p-3 font-bold">Search Volume</th>
-              <th className="p-3 font-bold">KD%</th>
-              <th className="p-3 font-bold">CPC (USD)</th>
               <th className="p-3 font-bold">Intent</th>
-              <th className="p-3 font-bold">SERP Features</th>
+              <th className="p-3 font-bold">Data Source</th>
               <th className="p-3 font-bold text-right">Actions</th>
             </tr>
           </thead>
@@ -593,25 +590,6 @@ function KeywordResearchComponent({
               <tr key={idx} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                 <td className="p-3 font-semibold text-slate-900 dark:text-white">
                   {k.keyword}
-                </td>
-                <td className="p-3 font-medium text-slate-700 dark:text-slate-300">
-                  {k.searchVolume.toLocaleString()}
-                </td>
-                <td className="p-3">
-                  <span
-                    className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold ${
-                      k.keywordDifficulty > 60
-                        ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400'
-                        : k.keywordDifficulty > 35
-                        ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400'
-                        : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400'
-                    }`}
-                  >
-                    {k.keywordDifficulty}%
-                  </span>
-                </td>
-                <td className="p-3 font-medium text-slate-700 dark:text-slate-300">
-                  ${k.cpc}
                 </td>
                 <td className="p-3">
                   <span
@@ -623,12 +601,10 @@ function KeywordResearchComponent({
                         : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
                     }`}
                   >
-                    {k.intent.slice(0, 4)}
+                    {k.intent}
                   </span>
                 </td>
-                <td className="p-3 text-slate-500 text-[11px]">
-                  {k.serpFeatures.join(', ')}
-                </td>
+                <td className="p-3 text-slate-500 text-[11px]">{k.dataSource}</td>
                 <td className="p-3 text-right">
                   <button
                     onClick={() => handleCopy(k.keyword)}
@@ -664,33 +640,34 @@ function BacklinkAnalyzerComponent({
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200">
+        <span>
+          <strong>Notice:</strong> {result.notice} Paste exported backlink URLs (e.g. from Google Search Console) below to calculate real referring domains and TLD distribution locally.
+        </span>
+        <span className="px-2.5 py-0.5 rounded-full bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 font-semibold text-[11px] shrink-0">
+          Data source: {result.dataSource}
+        </span>
+      </div>
+
       <div className="space-y-2">
         <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-          Target Domain or Website URL
+          Paste Backlink URLs (one per line — e.g. from GSC Links export)
         </label>
-        <div className="flex gap-2">
-          <input
-            type="text"
-            value={domain}
-            onChange={(e) => setDomain(e.target.value)}
-            placeholder="e.g. example.com or https://mysite.com"
-            className="flex-1 p-2.5 text-sm border rounded-xl dark:bg-slate-900 dark:border-slate-700 focus:ring-2 focus:ring-brand-500 outline-none"
-          />
-          <button
-            onClick={() => setDomain('toolverse.baby')}
-            className="px-4 py-2 bg-brand-600 hover:bg-brand-500 text-white rounded-xl text-xs font-bold shadow-sm"
-          >
-            Analyze Domain
-          </button>
-        </div>
+        <textarea
+          rows={5}
+          value={customLinks}
+          onChange={(e) => setCustomLinks(e.target.value)}
+          placeholder={'https://example.org/resources\nhttps://blog.example.com/tools\nhttps://news.example.net/review'}
+          className="w-full p-3 text-xs font-mono border rounded-xl dark:bg-slate-900 dark:border-slate-700 focus:ring-2 focus:ring-brand-500 outline-none"
+        />
       </div>
 
       {/* METRIC SCORE CARDS */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="p-5 bg-gradient-to-br from-indigo-900/20 to-brand-900/20 border border-brand-500/30 rounded-2xl text-center">
+        <div className="p-5 bg-slate-50 dark:bg-slate-900 border rounded-2xl text-center">
           <span className="text-xs text-slate-400 block uppercase font-bold">Domain Rating (DR)</span>
-          <span className="text-3xl font-black text-brand-500 mt-1 block">{result.domainRating} / 100</span>
-          <span className="text-[10px] text-slate-400 mt-1 block">Simulated Ahrefs DR</span>
+          <span className="text-sm font-bold text-slate-500 mt-2 block">Unavailable</span>
+          <span className="text-[10px] text-slate-400 mt-1 block">Third-party metric</span>
         </div>
 
         <div className="p-5 bg-slate-50 dark:bg-slate-900 border rounded-2xl text-center">
@@ -698,73 +675,54 @@ function BacklinkAnalyzerComponent({
           <span className="text-3xl font-black text-indigo-600 dark:text-indigo-400 mt-1 block">
             {result.referringDomains.toLocaleString()}
           </span>
-          <span className="text-[10px] text-slate-400 mt-1 block">Unique root domains</span>
+          <span className="text-[10px] text-slate-400 mt-1 block">From pasted URLs</span>
         </div>
 
         <div className="p-5 bg-slate-50 dark:bg-slate-900 border rounded-2xl text-center">
-          <span className="text-xs text-slate-400 block uppercase font-bold">Total Backlinks</span>
+          <span className="text-xs text-slate-400 block uppercase font-bold">Valid Pasted Links</span>
           <span className="text-3xl font-black text-slate-800 dark:text-white mt-1 block">
             {result.totalBacklinks.toLocaleString()}
           </span>
-          <span className="text-[10px] text-slate-400 mt-1 block">Total inbound links</span>
+          <span className="text-[10px] text-slate-400 mt-1 block">Calculated locally</span>
         </div>
 
         <div className="p-5 bg-slate-50 dark:bg-slate-900 border rounded-2xl text-center">
-          <span className="text-xs text-slate-400 block uppercase font-bold">Dofollow vs Nofollow</span>
-          <span className="text-3xl font-black text-emerald-600 dark:text-emerald-400 mt-1 block">
-            {result.dofollowRatio}%
-          </span>
-          <span className="text-[10px] text-slate-400 mt-1 block">High equity ratio</span>
+          <span className="text-xs text-slate-400 block uppercase font-bold">Dofollow Ratio</span>
+          <span className="text-sm font-bold text-slate-500 mt-2 block">Unavailable</span>
+          <span className="text-[10px] text-slate-400 mt-1 block">Requires live HTML crawl</span>
         </div>
       </div>
 
-      {/* ANCHOR TEXT & TLD BREAKDOWN */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="p-5 bg-white dark:bg-slate-900 border rounded-xl space-y-3">
-          <h4 className="font-bold text-sm text-slate-900 dark:text-white flex items-center justify-between">
-            <span>Anchor Text Distribution</span>
-            <span className="text-xs text-slate-400 font-normal">Top phrases</span>
-          </h4>
-          <div className="space-y-2.5">
-            {result.anchorTextDistribution.map((a, idx) => (
-              <div key={idx} className="space-y-1">
-                <div className="flex justify-between text-xs">
-                  <span className="font-semibold text-slate-700 dark:text-slate-300">"{a.text}"</span>
-                  <span className="text-slate-400">{a.percentage}% ({a.count} links)</span>
-                </div>
-                <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
-                  <div
-                    className="bg-brand-600 h-full rounded-full"
-                    style={{ width: `${a.percentage}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="p-5 bg-white dark:bg-slate-900 border rounded-xl space-y-3">
-          <h4 className="font-bold text-sm text-slate-900 dark:text-white flex items-center justify-between">
-            <span>Top Linking TLDs</span>
-            <span className="text-xs text-slate-400 font-normal">Domain extensions</span>
-          </h4>
+      {/* REAL TLD BREAKDOWN FROM PASTED URLS */}
+      <div className="p-5 bg-white dark:bg-slate-900 border rounded-xl space-y-3">
+        <h4 className="font-bold text-sm text-slate-900 dark:text-white flex items-center justify-between">
+          <span>Linking TLD Distribution (Calculated from Pasted URLs)</span>
+          {result.uniqueDomains.length > 0 && (
+            <button
+              onClick={() => handleDownload('referring-domains.txt', result.uniqueDomains.join('\n'), 'text/plain')}
+              className="px-2.5 py-1 bg-brand-600 text-white text-xs font-bold rounded-lg"
+            >
+              Export Domains
+            </button>
+          )}
+        </h4>
+        {result.topTldBreakdown.length === 0 ? (
+          <p className="text-xs text-slate-500">Paste one or more valid URLs above to compute real TLD distribution.</p>
+        ) : (
           <div className="space-y-2.5">
             {result.topTldBreakdown.map((t, idx) => (
               <div key={idx} className="space-y-1">
                 <div className="flex justify-between text-xs">
                   <span className="font-bold text-slate-700 dark:text-slate-300">{t.tld}</span>
-                  <span className="text-slate-400">{t.percentage}%</span>
+                  <span className="text-slate-400">{t.percentage}% ({t.count})</span>
                 </div>
                 <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
-                  <div
-                    className="bg-indigo-600 h-full rounded-full"
-                    style={{ width: `${t.percentage}%` }}
-                  />
+                  <div className="bg-indigo-600 h-full rounded-full" style={{ width: `${t.percentage}%` }} />
                 </div>
               </div>
             ))}
           </div>
-        </div>
+        )}
       </div>
     </div>
   );
@@ -1392,70 +1350,122 @@ function SchemaMarkupComponent({
 // SUB-COMPONENT: 9. REDIRECT CHAIN CHECKER
 // -------------------------------------------------------------
 function RedirectChainComponent({ handleCopy }: { handleCopy: (s: string) => void }) {
-  const [url, setUrl] = useState('http://example.com/old-page');
-  const [hasChain, setHasChain] = useState(true);
+  const [url, setUrl] = useState('https://toolverse.baby/about');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<{
+    dataSource: string;
+    hops: Array<{ hop: number; url: string; status: number; statusText: string; location: string | null; durationMs: number }>;
+    redirectCount: number;
+    finalStatus: number | null;
+    totalDurationMs: number;
+    warning?: string;
+  } | null>(null);
+
+  const trace = async () => {
+    setBusy(true);
+    setError(null);
+    setResult(null);
+    try {
+      const res = await fetch('/api/http-status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: url.trim() }),
+      });
+      const ct = res.headers.get('content-type') || '';
+      const data = ct.includes('application/json') ? await res.json() : null;
+      if (!res.ok || !data?.hops) {
+        throw new Error(data?.error || `HTTP status check failed (HTTP ${res.status}).`);
+      }
+      setResult(data);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Unable to trace URL. Server-side check unavailable.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300">
+        <span>Performs a live server-side HTTP trace (up to 10 hops) with real status codes and response times.</span>
+        <span className="px-2.5 py-0.5 rounded-full bg-white dark:bg-slate-800 border font-semibold text-[11px] shrink-0">
+          Data source: {result ? result.dataSource : error ? 'Unavailable' : 'Live API data'}
+        </span>
+      </div>
+
       <div className="space-y-1">
         <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-          Source URL to Inspect
+          Source URL to Inspect (http:// or https://)
         </label>
         <div className="flex gap-2">
           <input
-            type="text"
+            type="url"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             className="flex-1 p-2.5 text-sm border rounded-xl dark:bg-slate-900 dark:border-slate-700 outline-none"
-            placeholder="http://site.com/old-slug"
+            placeholder="https://example.com/old-slug"
           />
           <button
-            onClick={() => setHasChain(true)}
-            className="px-4 py-2 bg-brand-600 hover:bg-brand-500 text-white rounded-xl text-xs font-bold"
+            type="button"
+            onClick={trace}
+            disabled={busy}
+            className="px-4 py-2 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold"
           >
-            Trace Hops
+            {busy ? 'Checking...' : 'Trace Hops'}
           </button>
         </div>
       </div>
 
-      {hasChain && (
+      {error && (
+        <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 text-xs text-red-700 dark:text-red-300">
+          {error}
+        </div>
+      )}
+
+      {result && (
         <div className="space-y-3 p-5 bg-white dark:bg-slate-900 border rounded-2xl">
-          <h4 className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
-            <Layers className="w-4 h-4 text-brand-600" /> Redirect Hop Visualization (2 Hops Detected)
-          </h4>
-
-          <div className="space-y-3 pt-2">
-            <div className="flex items-center gap-3 text-xs p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-xl">
-              <span className="px-2 py-0.5 bg-amber-500 text-white font-black rounded text-[10px]">
-                301
-              </span>
-              <span className="font-mono text-slate-700 dark:text-slate-300 flex-1">{url}</span>
-              <span className="text-amber-600 font-semibold">Permanent Redirect</span>
-            </div>
-
-            <div className="flex items-center gap-3 text-xs p-3 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-xl">
-              <span className="px-2 py-0.5 bg-blue-500 text-white font-black rounded text-[10px]">
-                302
-              </span>
-              <span className="font-mono text-slate-700 dark:text-slate-300 flex-1">
-                https://example.com/intermediate-slug
-              </span>
-              <span className="text-blue-600 font-semibold">Temporary Hop</span>
-            </div>
-
-            <div className="flex items-center gap-3 text-xs p-3 bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800 rounded-xl">
-              <span className="px-2 py-0.5 bg-emerald-600 text-white font-black rounded text-[10px]">
-                200
-              </span>
-              <span className="font-mono text-slate-700 dark:text-slate-300 flex-1">
-                https://example.com/final-destination-page
-              </span>
-              <span className="text-emerald-600 font-semibold">Destination OK</span>
-            </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+              <Layers className="w-4 h-4 text-brand-600" />
+              Live HTTP Trace ({result.redirectCount} redirect{result.redirectCount === 1 ? '' : 's'} · {result.totalDurationMs} ms)
+            </h4>
+            <button
+              type="button"
+              onClick={() => handleCopy(JSON.stringify(result.hops, null, 2))}
+              className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700"
+            >
+              Copy JSON
+            </button>
           </div>
 
-          <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl text-xs text-slate-600 dark:text-slate-300">
-            <strong>SEO Recommendation:</strong> Shorten multiple 301/302 hops to a direct 1-step 301 redirect to avoid crawl budget wastage and lost PageRank equity.
+          {result.warning && (
+            <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200 text-xs">
+              {result.warning}
+            </div>
+          )}
+
+          <div className="space-y-2.5 pt-2">
+            {result.hops.map((h) => (
+              <div
+                key={h.hop}
+                className="flex flex-wrap items-center gap-3 text-xs p-3 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl"
+              >
+                <span
+                  className={`px-2 py-0.5 text-white font-black rounded text-[10px] ${
+                    h.status >= 200 && h.status < 300
+                      ? 'bg-emerald-600'
+                      : h.status >= 300 && h.status < 400
+                      ? 'bg-amber-500'
+                      : 'bg-rose-600'
+                  }`}
+                >
+                  {h.status}
+                </span>
+                <span className="font-mono text-slate-700 dark:text-slate-300 flex-1 break-all">{h.url}</span>
+                <span className="text-slate-500 font-medium shrink-0">{h.durationMs} ms</span>
+              </div>
+            ))}
           </div>
         </div>
       )}
