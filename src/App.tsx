@@ -7,6 +7,8 @@ const BlogHubPage = lazy(() => import('../app/blog/page'));
 const BlogPostPage = lazy(() => import('../app/blog/[slug]/page'));
 const BlogTopicsPage = lazy(() => import('../app/blog/topics/page'));
 const JobCategoryPage = lazy(() => import('../app/jobs/[slug]/page'));
+const JobBoardPublic = lazy(() => import('../components/job-board/JobBoardPublic'));
+const AdminJobsPortal = lazy(() => import('../components/job-board/AdminJobsPortal'));
 const ProductDiscoveryHubPage = lazy(() => import('../app/products/page'));
 const ProductProfilePage = lazy(() => import('../app/products/[slug]/page'));
 const AlternativesHubPage = lazy(() => import('../app/alternatives/page'));
@@ -174,6 +176,9 @@ export default function App() {
       }
       if (parts[1] === 'travel') {
         return <AdminTravelPage />;
+      }
+      if (parts[1] === 'jobs') {
+        return <AdminJobsPortal />;
       }
       return <AdminPage />;
     }
@@ -414,8 +419,37 @@ export default function App() {
       return <BlogHubPage />;
     }
 
-    if (parts[0] === 'jobs' && parts[1]) {
+    // Public Job Board Routes (/jobs, /jobs/{country}/{city}, /jobs/category/{cat}, /jobs/type/{type}, /jobs/{country}/{city}/{slug}-{id})
+    if (parts[0] === 'jobs') {
+      if (!parts[1]) {
+        return <JobBoardPublic mode="search" />;
+      }
+      if (parts[1] === 'category' && parts[2]) {
+        return <JobBoardPublic mode="search" initialCategory={parts[2]} />;
+      }
+      if (parts[1] === 'type' && parts[2]) {
+        return <JobBoardPublic mode="search" initialType={parts[2]} />;
+      }
+      if (parts[1] && parts[2] && parts[3]) {
+        const uuidMatch = parts[3].match(/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
+        const extractedId = uuidMatch ? uuidMatch[1] : parts[3].split('-').pop() || parts[3];
+        return <JobBoardPublic mode="detail" initialCountry={parts[1]} initialCity={parts[2]} jobId={extractedId} />;
+      }
+      if (parts[1] && parts[2]) {
+        return <JobBoardPublic mode="search" initialCountry={parts[1]} initialCity={parts[2]} />;
+      }
       return <JobCategoryPage params={{ slug: parts[1] }} />;
+    }
+
+    if (parts[0] === 'companies') {
+      if (parts[1]) {
+        return <JobBoardPublic mode="search" companySlug={parts[1]} />;
+      }
+      return <JobBoardPublic mode="search" />;
+    }
+
+    if (parts[0] === 'locations') {
+      return <JobBoardPublic mode="locations" />;
     }
 
     // Soft-404 fix: never serve the homepage for unknown URLs

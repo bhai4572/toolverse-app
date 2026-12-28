@@ -123,12 +123,15 @@ export async function onRequest(context) {
     pathname === '/sitemap-tools.xml' ||
     pathname === '/sitemap-content.xml' ||
     pathname === '/sitemap-pages.xml' ||
+    pathname.startsWith('/sitemaps/') ||
+    pathname === '/jobs/feed.xml' ||
     pathname === '/robots.txt' ||
     pathname === '/llms.txt' ||
     pathname === '/ads.txt' ||
     pathname === '/404.html' ||
     pathname.startsWith('/api/') ||
-    pathname.startsWith('/s/')
+    pathname.startsWith('/s/') ||
+    /^\/jobs\/[^/]+\/[^/]+\/[^/]+$/.test(pathname)
   ) {
     return context.next();
   }
@@ -221,7 +224,6 @@ function isKnownSpaPath(pathname) {
     'category',
     'blog',
     'legal',
-    'jobs',
     'how-to',
     'alternatives',
     'compare',
@@ -239,6 +241,8 @@ function isKnownSpaPath(pathname) {
     'blog',
     'legal',
     'jobs',
+    'companies',
+    'locations',
     'how-to',
     'products',
     'leaderboard',

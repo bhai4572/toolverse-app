@@ -16,6 +16,11 @@ Allow: /
 # Default rules for all other web search crawlers
 User-agent: *
 Allow: /
+Allow: /jobs/
+Allow: /companies/
+Disallow: /admin/
+Disallow: /*?q=
+Disallow: /*&q=
 
 # Allow answer / browse fetchers so AI assistants can cite ToolVerse pages (AEO / GEO)
 User-agent: ChatGPT-User
