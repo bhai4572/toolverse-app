@@ -178,7 +178,11 @@ export default function App() {
         return <AdminTravelPage />;
       }
       if (parts[1] === 'jobs') {
-        return <AdminJobsPortal />;
+        if (parts[2] === 'new') return <AdminJobsPortal subRoute="new" />;
+        if (parts[2] === 'import') return <AdminJobsPortal subRoute="import" />;
+        if (parts[2] && parts[3] === 'edit') return <AdminJobsPortal subRoute="edit" jobId={parts[2]} />;
+        if (parts[2] && parts[3] === 'preview') return <AdminJobsPortal subRoute="preview" jobId={parts[2]} />;
+        return <AdminJobsPortal subRoute="list" />;
       }
       return <AdminPage />;
     }

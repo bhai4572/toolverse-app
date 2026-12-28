@@ -15,6 +15,10 @@ import { onRequestGet as jobDetailApiGet } from '../functions/api/jobs/[id].js';
 import { onRequestGet as jobEdgeSsrGet } from '../functions/jobs/[country]/[city]/[slugId].js';
 import { onRequestGet as sitemapGet } from '../functions/sitemaps/[name].js';
 import { onRequestPost as adminJobsPost } from '../functions/api/admin/jobs.js';
+import { onRequestPut as adminJobPut } from '../functions/api/admin/jobs/[id].js';
+import { onRequestPost as adminImportPost } from '../functions/api/admin/jobs/import.js';
+import { onRequestGet as adminImportBatchGet } from '../functions/api/admin/jobs/import/[batchId].js';
+import { onRequestGet as adminLocationsGet } from '../functions/api/admin/locations.js';
 
 function createJobMockD1(seedJobs: any[] = []) {
   const jobs = [...seedJobs];
@@ -36,6 +40,9 @@ function createJobMockD1(seedJobs: any[] = []) {
         async first() {
           if (norm.includes('FROM jobs j') && norm.includes('WHERE j.id = ?')) {
             return jobs.find((j) => j.id === binds[0] || j.id === binds[1] || j.slug === binds[2] || j.slug === binds[1]) || null;
+          }
+          if (norm.includes('FROM job_import_batches WHERE id = ?')) {
+            return batches.find((b) => b.id === binds[0]) || null;
           }
           if (norm.includes('FROM jobs WHERE id = ?')) {
             return jobs.find((j) => j.id === binds[0]) || null;
@@ -84,7 +91,20 @@ function createJobMockD1(seedJobs: any[] = []) {
           } else if (norm.startsWith('INSERT INTO audit_logs')) {
             auditLogs.push({ user_id: binds[1], action: binds[2], entity_id: binds[4] });
           } else if (norm.startsWith('INSERT INTO job_import_batches')) {
-            batches.push({ id: binds[0], total: binds[2], success: binds[3], failed: binds[4] });
+            batches.push({
+              id: binds[0],
+              filename: binds[1],
+              total_rows: binds[2],
+              success_rows: binds[3],
+              failed_rows: binds[4],
+              error_report: binds[5],
+            });
+          } else if (norm.startsWith('UPDATE jobs SET title = ?')) {
+            const j = jobs.find((x) => x.id === binds[37]);
+            if (j) {
+              j.title = binds[0];
+              j.status = binds[31];
+            }
           }
           return { success: true };
         },
@@ -304,10 +324,11 @@ describe('ToolVerse Production Job Board', () => {
     expect(hasStaffPermission('admin', 'publish')).toBe(true);
     expect(hasStaffPermission('admin', 'delete')).toBe(true);
     expect(hasStaffPermission('editor', 'create')).toBe(true);
-    expect(hasStaffPermission('editor', 'publish')).toBe(false);
+    expect(hasStaffPermission('editor', 'publish')).toBe(true);
     expect(hasStaffPermission('editor', 'delete')).toBe(false);
     expect(hasStaffPermission('viewer', 'view')).toBe(true);
     expect(hasStaffPermission('viewer', 'create')).toBe(false);
+    expect(hasStaffPermission('viewer', 'import')).toBe(false);
 
     const db = createJobMockD1();
     const unauthReq = new Request('https://toolverse.baby/api/admin/jobs', {
@@ -332,6 +353,145 @@ describe('ToolVerse Production Job Board', () => {
   it('13. Strict Ad Guardrail: zero ad code modified vs main', () => {
     const diff = execSync('git diff main -- components/ads/', { encoding: 'utf8' });
     expect(diff.trim()).toBe('');
+  });
+
+  it('14. Editor can create, publish, and update a job; Viewer receives 403 on upload & import', async () => {
+    const db = createJobMockD1();
+    const env = { JOB_BOARD_DB: db, JOB_ADMIN_TOKEN: 'staff-key' };
+
+    // Viewer blocked with 403
+    const viewerReq = new Request('https://toolverse.baby/api/admin/jobs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer staff-key', 'X-Staff-Role': 'viewer' },
+      body: JSON.stringify({ action: 'create', title: 'Test Role' }),
+    });
+    const viewerRes = await adminJobsPost({ request: viewerReq, env });
+    expect(viewerRes.status).toBe(403);
+
+    const viewerImpReq = new Request('https://toolverse.baby/api/admin/jobs/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer staff-key', 'X-Staff-Role': 'viewer', 'CF-Connecting-IP': '198.51.100.1' },
+      body: JSON.stringify({ csvText: 'title\nRole' }),
+    });
+    const viewerImpRes = await adminImportPost({ request: viewerImpReq, env });
+    expect(viewerImpRes.status).toBe(403);
+
+    // Editor creates & publishes job
+    const edReq = new Request('https://toolverse.baby/api/admin/jobs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer staff-key', 'X-Staff-Role': 'editor' },
+      body: JSON.stringify({
+        action: 'create',
+        title: 'DevOps Platform Engineer',
+        company_id: 'comp-1',
+        country_id: 'c-pk',
+        country_slug: 'pakistan',
+        city_id: 'city-lahore',
+        city_slug: 'lahore',
+        description_html: '<p>Manage Cloudflare edge deployments and observability.</p>',
+        responsibilities_html: '<ul><li>Automate CI/CD</li></ul>',
+        application_method: 'external',
+        apply_url: 'https://acme.example.com/devops',
+        status: 'published',
+      }),
+    });
+    const edRes = await adminJobsPost({ request: edReq, env });
+    expect(edRes.status).toBe(201);
+    const created = await edRes.json();
+    expect(created.status).toBe('published');
+    expect(created.sitemapStatus).toContain('/sitemaps/jobs-1.xml');
+
+    // Editor updates job via PUT /api/admin/jobs/:id
+    const putReq = new Request(`https://toolverse.baby/api/admin/jobs/${created.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer staff-key', 'X-Staff-Role': 'editor' },
+      body: JSON.stringify({
+        title: 'Senior DevOps Platform Engineer',
+        company_id: 'comp-1',
+        country_id: 'c-pk',
+        country_slug: 'pakistan',
+        city_id: 'city-lahore',
+        city_slug: 'lahore',
+        description_html: '<p>Updated DevOps role managing global edge infrastructure.</p>',
+        responsibilities_html: '<ul><li>Lead SRE</li></ul>',
+        application_method: 'external',
+        apply_url: 'https://acme.example.com/devops',
+        status: 'published',
+      }),
+    });
+    const putRes = await adminJobPut({ request: putReq, params: { id: created.id }, env });
+    expect(putRes.status).toBe(200);
+  });
+
+  it('15. Country -> Province -> City cascade works via GET /api/admin/locations', async () => {
+    const locDb = {
+      prepare(sql: string) {
+        let binds: any[] = [];
+        return {
+          bind(...a: any[]) {
+            binds = a;
+            return this;
+          },
+          async all() {
+            if (sql.includes('FROM countries')) return { results: [{ id: 'c-pk', name: 'Pakistan', slug: 'pakistan' }] };
+            if (sql.includes('FROM provinces')) {
+              const all = [
+                { id: 'p-pk-pb', country_id: 'c-pk', name: 'Punjab', slug: 'punjab' },
+                { id: 'p-us-ca', country_id: 'c-us', name: 'California', slug: 'california' },
+              ];
+              return { results: binds[0] ? all.filter((p) => p.country_id === binds[0]) : all };
+            }
+            if (sql.includes('FROM cities')) {
+              const all = [
+                { id: 'city-lahore', country_id: 'c-pk', province_id: 'p-pk-pb', name: 'Lahore', slug: 'lahore' },
+                { id: 'city-karachi', country_id: 'c-pk', province_id: 'p-pk-sd', name: 'Karachi', slug: 'karachi' },
+              ];
+              return { results: binds[0] ? all.filter((c) => c.province_id === binds[0] || c.country_id === binds[0]) : all };
+            }
+            return { results: [] };
+          },
+        };
+      },
+    };
+
+    const req = new Request('https://toolverse.baby/api/admin/locations?country_id=c-pk&province_id=p-pk-pb');
+    const res = await adminLocationsGet({ request: req, env: { JOB_BOARD_DB: locDb } });
+    const data = await res.json();
+    expect(res.status).toBe(200);
+    expect(data.provinces.map((p: any) => p.id)).toEqual(['p-pk-pb']);
+    expect(data.cities.map((c: any) => c.id)).toEqual(['city-lahore']);
+  });
+
+  it('16. Bulk CSV endpoint imports valid rows only and GET /api/admin/jobs/import/:batchId returns error report', async () => {
+    const db = createJobMockD1();
+    const env = { JOB_BOARD_DB: db, JOB_ADMIN_TOKEN: 'staff-key' };
+    const csvText = [
+      'title,company_name,country,province,city,description,responsibilities,application_method,apply_url,status',
+      '"QA Automation Engineer","Acme Cloud",c-pk,p-pk-pb,city-lahore,"<p>Write Playwright and Vitest test suites.</p>","<ul><li>Maintain CI</li></ul>",external,https://acme.example.com/qa,published',
+      '"Job Available","Acme Cloud",c-pk,p-pk-pb,city-lahore,"<p>Bad row</p>","",external,bad-url,published',
+    ].join('\n');
+
+    const postReq = new Request('https://toolverse.baby/api/admin/jobs/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer staff-key', 'X-Staff-Role': 'editor', 'CF-Connecting-IP': '198.51.100.2' },
+      body: JSON.stringify({ filename: 'daily-batch.csv', csvText }),
+    });
+    const postRes = await adminImportPost({ request: postReq, env });
+    expect(postRes.status).toBe(201);
+    const summary = await postRes.json();
+    expect(summary.totalRows).toBe(2);
+    expect(summary.imported).toBe(1);
+    expect(summary.failed).toBe(1);
+
+    const getReq = new Request(`https://toolverse.baby/api/admin/jobs/import/${summary.batchId}`, {
+      headers: { Authorization: 'Bearer staff-key', 'X-Staff-Role': 'editor' },
+    });
+    const getRes = await adminImportBatchGet({ request: getReq, params: { batchId: summary.batchId }, env });
+    expect(getRes.status).toBe(200);
+    const batchData = await getRes.json();
+    expect(batchData.batch.success_rows).toBe(1);
+    expect(batchData.batch.failed_rows).toBe(1);
+    expect(batchData.batch.errors.length).toBe(1);
   });
 });
 

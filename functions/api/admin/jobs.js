@@ -359,13 +359,30 @@ export async function onRequestPost(context) {
 
   await logAudit(db, { userId: staff.userId, action: 'create', entityType: 'job', entityId: id, details: { title: body.title, status: targetStatus }, ip });
 
+  let indexingStatus = null;
   if (targetStatus === 'published') {
-    await Promise.allSettled([
+    const [idxNow, gIdx] = await Promise.allSettled([
       notifyIndexNow([canonical], env),
       notifyGoogleIndexingApi(canonical, 'URL_UPDATED', env),
     ]);
+    indexingStatus = {
+      indexNow: idxNow.status === 'fulfilled' ? idxNow.value : { ok: false },
+      googleIndexing: gIdx.status === 'fulfilled' ? gIdx.value : { ok: false },
+    };
   }
 
-  return jsonResponse({ ok: true, id, slug, status: targetStatus, canonical_url: canonical, warnings: validation.warnings }, 201);
+  return jsonResponse(
+    {
+      ok: true,
+      id,
+      slug,
+      status: targetStatus,
+      canonical_url: canonical,
+      sitemapStatus: targetStatus === 'published' ? 'Live in /sitemaps/jobs-1.xml' : 'Not in sitemap (draft)',
+      indexingStatus,
+      warnings: validation.warnings,
+    },
+    201
+  );
 }
 
