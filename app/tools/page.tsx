@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { Search, ArrowRight } from 'lucide-react';
 import { CATEGORIES, TOOLS, searchTools, getToolsByCategory } from '@/lib/tools/registry';
+import { AdSlot } from '@/components/ads/AdSlot';
 
 export default function ToolsHubPage() {
   const [q, setQ] = useState(() => {
@@ -66,26 +67,38 @@ export default function ToolsHubPage() {
       </header>
 
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {CATEGORIES.map((cat) => {
+        {CATEGORIES.map((cat, idx) => {
           const count = getToolsByCategory(cat.slug).length;
           return (
-            <Link
-              key={cat.id}
-              href={`/category/${cat.slug}`}
-              className="group p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-brand-500/60 transition-colors"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <h2 className="font-bold text-slate-900 dark:text-white group-hover:text-brand-600">{cat.name}</h2>
-                <span className="text-[10px] font-bold uppercase text-slate-400 shrink-0">{count} tools</span>
-              </div>
-              <p className="text-xs text-slate-500 mt-2 line-clamp-2">{cat.description}</p>
-              <span className="inline-flex items-center gap-1 mt-4 text-xs font-semibold text-brand-600">
-                Browse <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-              </span>
-            </Link>
+            <React.Fragment key={cat.id}>
+              <Link
+                href={`/category/${cat.slug}`}
+                className="group p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-brand-500/60 transition-colors"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <h2 className="font-bold text-slate-900 dark:text-white group-hover:text-brand-600">{cat.name}</h2>
+                  <span className="text-[10px] font-bold uppercase text-slate-400 shrink-0">{count} tools</span>
+                </div>
+                <p className="text-xs text-slate-500 mt-2 line-clamp-2">{cat.description}</p>
+                <span className="inline-flex items-center gap-1 mt-4 text-xs font-semibold text-brand-600">
+                  Browse <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                </span>
+              </Link>
+              {(idx + 1) % 3 === 0 && (
+                <div
+                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 flex items-center justify-center min-h-[260px]"
+                  data-ad-region="incontent"
+                  aria-label="Advertisement"
+                >
+                  <AdSlot slot="in-content" bare />
+                </div>
+              )}
+            </React.Fragment>
           );
         })}
       </div>
+
+      <AdSlot slot="native" bare />
     </div>
   );
 }

@@ -439,19 +439,41 @@ export default function App() {
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
       <SEOHead pathname={seoPath} />
       <Header />
-      {/* Persistent header ad bar — skipped on workspace / admin / 404 */}
+      {/* Persistent header ad bar */}
       {!skipAds && <HeaderAdBar />}
-      <main
-        className={
-          isWorkspace
-            ? 'flex-1 w-full'
-            : isCvStudio
-            ? 'flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-6'
-            : 'flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6'
-        }
-      >
-        <Suspense fallback={<RouteFallback path={currentPath} />}>{pageContent}</Suspense>
-      </main>
+      <div className="flex-1 w-full flex justify-center items-start gap-4 px-2 xl:px-4">
+        {!skipAds && (
+          <aside
+            className="hidden xl:flex flex-col items-center gap-6 w-[160px] shrink-0 sticky top-20 py-6"
+            data-ad-region="sidebar-left"
+            aria-label="Advertisement"
+          >
+            <AdSlot slot="sidebar-skyscraper" bare />
+            <AdSlot slot="sidebar-half" bare />
+          </aside>
+        )}
+        <main
+          className={
+            isWorkspace
+              ? 'flex-1 min-w-0 w-full'
+              : isCvStudio
+              ? 'flex-1 min-w-0 max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-6'
+              : 'flex-1 min-w-0 max-w-7xl w-full mx-auto px-2 sm:px-6 lg:px-8 py-6'
+          }
+        >
+          <Suspense fallback={<RouteFallback path={currentPath} />}>{pageContent}</Suspense>
+        </main>
+        {!skipAds && (
+          <aside
+            className="hidden xl:flex flex-col items-center gap-6 w-[160px] shrink-0 sticky top-20 py-6"
+            data-ad-region="sidebar-right"
+            aria-label="Advertisement"
+          >
+            <AdSlot slot="sidebar-skyscraper" bare />
+            <AdSlot slot="sidebar-half" bare />
+          </aside>
+        )}
+      </div>
       {!skipAds &&
         !pathNormalized.startsWith('/tools/') &&
         !pathNormalized.startsWith('/blog') &&

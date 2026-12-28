@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Search, ArrowRight, Wrench, Globe2, GraduationCap, Landmark, ShieldCheck, Zap, Briefcase, Car, BookOpen } from 'lucide-react';
 import { TOOLS, CATEGORIES, getPopularTools, searchTools } from '@/lib/tools/registry';
 import { getPillarPosts } from '@/lib/blog/posts';
+import { AdSlot } from '@/components/ads/AdSlot';
 
 const PATHS = [
   {
@@ -177,15 +178,26 @@ export default function HomePage() {
           </p>
         </div>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {FLAGSHIP.map((t) => (
-            <Link
-              key={t.href}
-              href={t.href}
-              className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-brand-500/50 transition-colors"
-            >
-              <h3 className="font-semibold text-sm text-slate-900 dark:text-white">{t.name}</h3>
-              <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">{t.why}</p>
-            </Link>
+          {FLAGSHIP.map((t, idx) => (
+            <React.Fragment key={t.href}>
+              <Link
+                href={t.href}
+                className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-brand-500/50 transition-colors"
+              >
+                <h3 className="font-semibold text-sm text-slate-900 dark:text-white">{t.name}</h3>
+                <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">{t.why}</p>
+              </Link>
+              {idx === 2 && (
+                <div
+                  className="sm:col-span-2 lg:col-span-3 flex justify-center py-2"
+                  data-ad-region="incontent"
+                  aria-label="Advertisement"
+                >
+                  <AdSlot slot="leaderboard" bare className="my-0 max-w-[728px] w-full" />
+                  <AdSlot slot="mobile-banner" bare className="my-0 max-w-[320px] w-full" />
+                </div>
+              )}
+            </React.Fragment>
           ))}
         </div>
       </section>
@@ -242,20 +254,31 @@ export default function HomePage() {
           <Link href="/tools" className="text-xs font-semibold text-brand-600 hover:underline">All categories</Link>
         </div>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {popularTools.map((tool) => (
-            <Link
-              key={tool.id}
-              href={`/tools/${tool.slug}`}
-              className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-brand-500/50 transition-colors"
-            >
-              <div className="flex items-center gap-2 mb-2">
-                <Zap className="w-4 h-4 text-brand-600" />
-                <h3 className="font-semibold text-sm text-slate-900 dark:text-white">{tool.canonicalName}</h3>
-              </div>
-              <p className="text-xs text-slate-500 line-clamp-2">{tool.shortDescription}</p>
-            </Link>
+          {popularTools.map((tool, idx) => (
+            <React.Fragment key={tool.id}>
+              <Link
+                href={`/tools/${tool.slug}`}
+                className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-brand-500/50 transition-colors"
+              >
+                <div className="flex items-center gap-2 mb-2">
+                  <Zap className="w-4 h-4 text-brand-600" />
+                  <h3 className="font-semibold text-sm text-slate-900 dark:text-white">{tool.canonicalName}</h3>
+                </div>
+                <p className="text-xs text-slate-500 line-clamp-2">{tool.shortDescription}</p>
+              </Link>
+              {idx === 2 && (
+                <div
+                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 flex items-center justify-center min-h-[260px]"
+                  data-ad-region="incontent"
+                  aria-label="Advertisement"
+                >
+                  <AdSlot slot="in-content" bare />
+                </div>
+              )}
+            </React.Fragment>
           ))}
         </div>
+        <AdSlot slot="native" bare />
       </section>
 
       <section className="space-y-4" aria-labelledby="guides-heading">

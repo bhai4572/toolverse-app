@@ -4,6 +4,7 @@ import { CATEGORIES, getToolsByCategory, getToolBySlug } from '@/lib/tools/regis
 import { getCategoryPageContent } from '@/lib/seo/categoryPageContent';
 import { getBlogPostBySlug, getGuidesForCategory } from '@/lib/blog/posts';
 import { Breadcrumb } from '@/components/Breadcrumb';
+import { AdSlot } from '@/components/ads/AdSlot';
 import { ArrowRight } from 'lucide-react';
 import type { Metadata } from 'next';
 
@@ -76,7 +77,7 @@ export default function CategoryPage({ params }: { params: { slug: string } }) {
     .filter((c): c is NonNullable<typeof c> => Boolean(c));
   const featuredTools = (pageContent?.featuredToolSlugs || [])
     .map((slug) => getToolBySlug(slug))
-    .filter((t): t is NonNullable<typeof t> => Boolean(t) && t.status === 'live');
+    .filter((t): t is NonNullable<typeof t> => t !== undefined && t.status === 'live');
 
   return (
     <div className="space-y-8 max-w-6xl mx-auto py-4">
@@ -110,25 +111,37 @@ export default function CategoryPage({ params }: { params: { slug: string } }) {
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {categoryTools.map((tool) => (
-          <Link
-            key={tool.id}
-            href={`/tools/${tool.slug}`}
-            className="tool-card group flex flex-col justify-between"
-          >
-            <div className="space-y-2">
-              <h2 className="font-semibold text-base text-slate-900 dark:text-white group-hover:text-brand-600 transition-colors">
-                {tool.canonicalName}
-              </h2>
-              <p className="text-xs text-slate-500 line-clamp-2">{tool.shortDescription}</p>
-            </div>
-            <div className="pt-4 flex items-center gap-1 text-xs font-semibold text-brand-600">
-              <span>Use Tool</span>
-              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-            </div>
-          </Link>
+        {categoryTools.map((tool, idx) => (
+          <React.Fragment key={tool.id}>
+            <Link
+              href={`/tools/${tool.slug}`}
+              className="tool-card group flex flex-col justify-between"
+            >
+              <div className="space-y-2">
+                <h2 className="font-semibold text-base text-slate-900 dark:text-white group-hover:text-brand-600 transition-colors">
+                  {tool.canonicalName}
+                </h2>
+                <p className="text-xs text-slate-500 line-clamp-2">{tool.shortDescription}</p>
+              </div>
+              <div className="pt-4 flex items-center gap-1 text-xs font-semibold text-brand-600">
+                <span>Use Tool</span>
+                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+              </div>
+            </Link>
+            {(idx + 1) % 3 === 0 && (
+              <div
+                className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 flex items-center justify-center min-h-[260px]"
+                data-ad-region="incontent"
+                aria-label="Advertisement"
+              >
+                <AdSlot slot="in-content" bare />
+              </div>
+            )}
+          </React.Fragment>
         ))}
       </div>
+
+      <AdSlot slot="native" bare />
 
       {pageContent?.sections?.map((section) => (
         <section key={section.heading} className="max-w-3xl space-y-2 pt-2">
