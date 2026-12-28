@@ -83,6 +83,7 @@ import { Footer } from '../components/Footer';
 import { SEOHead } from './components/SEOHead';
 import { AdGlobals } from '../components/ads/AdGlobals';
 import { HeaderAdBar } from '../components/ads/HeaderAdBar';
+import { FooterAdBar } from '../components/ads/FooterAdBar';
 import { shouldSkipAds } from '../components/ads/adConfig';
 
 /**
@@ -450,7 +451,7 @@ export default function App() {
       >
         <Suspense fallback={<RouteFallback path={currentPath} />}>{pageContent}</Suspense>
       </main>
-      {!isWorkspace && <Footer />}
+      {isWorkspace ? <FooterAdBar /> : <Footer />}
       {/* Ad hooks: third-party networks removed; AdSense to be added after approval */}
       {!skipAds && <AdGlobals />}
     </div>
