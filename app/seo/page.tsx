@@ -1,10 +1,12 @@
 'use client';
 
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { getToolBySlug } from '@/lib/tools/registry';
 import { SEO_SUITE_GROUPS } from '@/lib/product/featureFlags';
+
+const SeoSuiteApp = lazy(() => import('@/components/seo-suite/SeoSuiteApp'));
 
 export default function SeoSuitePage() {
   return (
@@ -29,6 +31,16 @@ export default function SeoSuitePage() {
           </div>
         </div>
       </section>
+
+      <Suspense
+        fallback={
+          <div className="rounded-3xl border border-slate-200 dark:border-slate-800 p-8 text-center text-sm text-slate-500">
+            Loading Privacy-First SEO Suite...
+          </div>
+        }
+      >
+        <SeoSuiteApp />
+      </Suspense>
 
       {SEO_SUITE_GROUPS.map((group) => (
         <section key={group.id} className="space-y-4">
