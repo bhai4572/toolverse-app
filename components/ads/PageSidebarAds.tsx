@@ -20,10 +20,13 @@ export function PageSidebarAds({ children, rightRail, className = '' }: PageSide
       <div className="min-w-0 lg:col-span-9 space-y-6">{children}</div>
 
       <aside className="lg:col-span-3 space-y-6 lg:sticky lg:top-20 self-start">
-        <AdRegion name="sidebar" className="hidden lg:flex flex-col items-center min-h-[300px]">
-          <AdSlot slot="sidebar-half" bare />
+        <AdRegion name="sidebar" className="hidden lg:flex flex-col items-center min-h-[250px]">
+          <AdSlot slot="in-content" bare />
         </AdRegion>
         {rightRail}
+        <AdRegion name="sidebar" className="hidden lg:flex flex-col items-center min-h-[250px]">
+          <AdSlot slot="in-content" bare />
+        </AdRegion>
       </aside>
     </div>
   );

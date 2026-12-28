@@ -6,6 +6,7 @@ import { getGuidePostForTool } from '@/lib/blog/posts';
 import { ToolRenderer } from '@/features/tools/ToolRenderer';
 import { Breadcrumb } from '@/components/Breadcrumb';
 import { ToolPageAdChrome } from '@/components/ads/ToolPageAdChrome';
+import { AdSlot } from '@/components/ads/AdSlot';
 import {
   ShieldCheck,
   Info,
@@ -187,11 +188,18 @@ export default function ToolPage({ params }: { params: { slug: string } }) {
 
           {pageContent?.sections?.length ? (
             <div className="space-y-6">
-              {pageContent.sections.map((section) => (
-                <section key={section.heading} className="space-y-2">
-                  <h2 className="text-lg font-bold text-slate-900 dark:text-white">{section.heading}</h2>
-                  <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">{section.body}</p>
-                </section>
+              {pageContent.sections.map((section, idx) => (
+                <React.Fragment key={section.heading}>
+                  <section className="space-y-2">
+                    <h2 className="text-lg font-bold text-slate-900 dark:text-white">{section.heading}</h2>
+                    <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">{section.body}</p>
+                  </section>
+                  {idx % 2 === 1 && idx < pageContent.sections.length - 1 && (
+                    <div className="flex justify-center py-2" data-ad-region="incontent">
+                      <AdSlot slot="in-content" bare />
+                    </div>
+                  )}
+                </React.Fragment>
               ))}
             </div>
           ) : null}

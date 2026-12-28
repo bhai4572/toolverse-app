@@ -47,15 +47,21 @@ export function ToolPageAdChrome({ header, tool, below, rail }: ToolPageAdChrome
           {below}
         </div>
 
-        {/* Right rail: one half-page + widgets */}
+        {/* Right rail: square 300x250 top + widgets + square 300x250 bottom */}
         <aside className="lg:col-span-3 space-y-6 lg:sticky lg:top-20 self-start">
           <AdRegion
             name="sidebar"
-            className="hidden lg:flex flex-col items-center min-h-[300px]"
+            className="hidden lg:flex flex-col items-center min-h-[250px]"
           >
-            <AdSlot slot="sidebar-half" bare />
+            <AdSlot slot="in-content" bare />
           </AdRegion>
           {rail}
+          <AdRegion
+            name="sidebar"
+            className="hidden lg:flex flex-col items-center min-h-[250px]"
+          >
+            <AdSlot slot="in-content" bare />
+          </AdRegion>
         </aside>
       </div>
     </div>

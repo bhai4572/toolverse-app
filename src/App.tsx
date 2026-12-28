@@ -84,6 +84,7 @@ import { SEOHead } from './components/SEOHead';
 import { AdGlobals } from '../components/ads/AdGlobals';
 import { HeaderAdBar } from '../components/ads/HeaderAdBar';
 import { FooterAdBar } from '../components/ads/FooterAdBar';
+import { AdSlot } from '../components/ads/AdSlot';
 import { shouldSkipAds } from '../components/ads/adConfig';
 
 /**
@@ -451,6 +452,27 @@ export default function App() {
       >
         <Suspense fallback={<RouteFallback path={currentPath} />}>{pageContent}</Suspense>
       </main>
+      {!skipAds &&
+        !pathNormalized.startsWith('/tools/') &&
+        !pathNormalized.startsWith('/blog') &&
+        !pathNormalized.startsWith('/category/') &&
+        !pathNormalized.startsWith('/jobs/') && (
+          <section
+            className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4"
+            data-ad-region="incontent"
+            aria-label="Advertisement"
+          >
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 place-items-center">
+              <AdSlot slot="in-content" bare />
+              <div className="hidden md:flex justify-center">
+                <AdSlot slot="in-content" bare />
+              </div>
+              <div className="hidden lg:flex justify-center">
+                <AdSlot slot="in-content" bare />
+              </div>
+            </div>
+          </section>
+        )}
       {isWorkspace ? <FooterAdBar /> : <Footer />}
       {/* Ad hooks: third-party networks removed; AdSense to be added after approval */}
       {!skipAds && <AdGlobals />}

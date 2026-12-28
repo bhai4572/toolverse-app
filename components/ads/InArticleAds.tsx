@@ -101,13 +101,12 @@ function renderBlock(trimmed: string, key: number): React.ReactNode {
   );
 }
 
-const MAX_IN_ARTICLE_ADS = 2;
+const MAX_IN_ARTICLE_ADS = 3;
 
 /**
- * Light in-article ads: inject at most two 300×250 units, spaced through prose.
- * Never gates content. Default every=4 (was denser; tightened for AdSense review).
+ * In-article square ads: inject 300×250 units after skipping 1 paragraph (every=2).
  */
-export function InArticleAds({ markdown, every = 4, className = '' }: InArticleAdsProps) {
+export function InArticleAds({ markdown, every = 2, className = '' }: InArticleAdsProps) {
   const blocks = markdown.split('\n\n');
   const nodes: React.ReactNode[] = [];
   let proseCount = 0;
