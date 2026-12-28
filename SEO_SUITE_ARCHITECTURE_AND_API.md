@@ -40,17 +40,20 @@ Contains all **18 tables** with indexes on `project_id`, `domain`, `created_at`,
 
 All endpoints return `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and enforce SSRF protection (blocking private IPv4/IPv6, localhost, and cloud metadata endpoints such as `169.254.169.254`).
 
-1. **`POST /api/seo-suite/crawl`** (`functions/api/seo-suite/crawl.js`)
-   - Body: `{ "url": "https://example.com", "pageLimit": 10 }`
-   - Respects `robots.txt` for `ToolVerse-SEO-Crawler`, follows internal links only, extracts HTML SEO signals, optionally saves snapshot to `SEO_SNAPSHOTS_R2`.
-2. **`POST /api/seo-suite/technical`** (`functions/api/seo-suite/technical.js`)
+1. **`GET` / `POST` / `DELETE /api/seo-suite/projects`** (`functions/api/seo-suite/projects.js`)
+   - Persists and reloads projects in Cloudflare D1 (`SEO_SUITE_DB`), enforcing the Free-Tier 1-project limit.
+2. **`POST` / `GET /api/seo-suite/crawl`** (`functions/api/seo-suite/crawl.js` + `workers/seo-crawl-consumer.js`)
+   - `POST`: `{ "url": "https://example.com", "pageLimit": 50 }` — returns **`202 Accepted`** immediately (non-blocking) when `SEO_SUITE_DB` is bound, enqueuing to `SEO_CRAWL_QUEUE` (or `waitUntil`) and persisting `crawls`, `crawl_urls`, `crawl_issues`, and `job_queue` in D1.
+   - `GET /api/seo-suite/crawl?id=<crawlId>` (or `?projectId=<id>`) — polls live progress, pages crawled, and persisted D1 issues.
+3. **`POST /api/seo-suite/technical`** (`functions/api/seo-suite/technical.js`)
    - Body: `{ "url": "https://example.com", "strategy": "mobile" }`
    - Checks HTTPS, HTTP status, security headers, viewport meta, `robots.txt`, `sitemap.xml`, Cloudflare DoH DNS records, and Google PageSpeed Insights v5.
-3. **`POST /api/seo-suite/backlinks`** (`functions/api/seo-suite/backlinks.js`)
+4. **`POST /api/seo-suite/backlinks`** (`functions/api/seo-suite/backlinks.js`)
    - Body: `{ "url": "https://example.com" }`
    - Queries Common Crawl public CDX index; always returns `coverage: "partial"` and the honest non-commercial disclaimer.
-4. **`GET /api/seo-suite/gsc`** (`functions/api/seo-suite/gsc.js`)
-   - Returns Google OAuth consent URL when `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GSC_TOKEN_SECRET`, and `SEO_SUITE_DB` are configured; otherwise returns `503` with clear setup instructions and local CSV upload fallback.
+5. **`GET` / `POST /api/seo-suite/gsc`** (`functions/api/seo-suite/gsc.js`)
+   - `GET`: returns OAuth consent URL & connection status, or handles `?action=callback&code=...` (encrypts tokens with AES-GCM via `GSC_TOKEN_SECRET` into D1 `gsc_connections`, redirects cleanly to `/seo?gsc=connected`).
+   - `POST`: `{ "action": "list_properties" }` or `{ "action": "query" }` — fetches live verified properties, queries, pages, clicks, impressions, CTR, and position with automatic token refresh and optional `SEO_SUITE_KV` caching.
 
 ---
 

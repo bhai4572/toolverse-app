@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import {
   FREE_TIER_LIMITS,
+  type AuditIssueRecord,
   type CrawledPageRecord,
   type DataSourceLabel,
   type HonestKeywordIdea,
@@ -106,15 +107,20 @@ interface GscRow {
 export default function SeoSuiteApp() {
   const [activeScreen, setActiveScreen] = useState<ScreenId>('dashboard');
 
-  // Project state (Free tier: 1 project)
-  const [projectName, setProjectName] = useState('My Website');
+  // Project state (persisted in Cloudflare D1 when bound)
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const [projectName, setProjectName] = useState('ToolVerse');
   const [domainUrl, setDomainUrl] = useState('https://toolverse.baby');
+  const [projectSaving, setProjectSaving] = useState(false);
+  const [projectStatusMsg, setProjectStatusMsg] = useState<string | null>(null);
 
-  // Crawl state
-  const [crawlLimit, setCrawlLimit] = useState(10);
+  // Crawl state (supports queued 202 D1 jobs up to 500 pages)
+  const [crawlLimit, setCrawlLimit] = useState(50);
   const [crawling, setCrawling] = useState(false);
   const [crawlError, setCrawlError] = useState<string | null>(null);
+  const [crawlProgress, setCrawlProgress] = useState<{ crawlId: string; status: string; progressPct: number; pagesCrawled: number; pageLimit: number } | null>(null);
   const [crawledPages, setCrawledPages] = useState<CrawledPageRecord[]>([]);
+  const [persistedIssues, setPersistedIssues] = useState<AuditIssueRecord[] | null>(null);
   const [blockedByRobots, setBlockedByRobots] = useState<string[]>([]);
 
   // Technical SEO state
@@ -127,7 +133,10 @@ export default function SeoSuiteApp() {
   const [blError, setBlError] = useState<string | null>(null);
   const [blData, setBlData] = useState<Record<string, any> | null>(null);
 
-  // GSC state (CSV import or OAuth status)
+  // GSC state (OAuth + live Search Analytics or CSV import)
+  const [gscConnected, setGscConnected] = useState(false);
+  const [gscSiteUrl, setGscSiteUrl] = useState<string | null>(null);
+  const [gscLoading, setGscLoading] = useState(false);
   const [gscRows, setGscRows] = useState<GscRow[]>([]);
   const [gscStatusMsg, setGscStatusMsg] = useState<string | null>(null);
 
@@ -159,11 +168,86 @@ export default function SeoSuiteApp() {
   const [byokKeyInput, setByokKeyInput] = useState('');
   const [connectedProviders, setConnectedProviders] = useState<string[]>([]);
 
-  // Derived deterministic audit results
+  // Derived deterministic audit results (prefer D1 persisted issues when loaded from D1 crawl)
   const auditSummary = useMemo(() => runSiteAuditRules(crawledPages), [crawledPages]);
-  const auditIssues = auditSummary.issues;
+  const auditIssues = persistedIssues !== null ? persistedIssues : auditSummary.issues;
   const internalLinkGraph = useMemo(() => buildInternalLinkGraph(crawledPages), [crawledPages]);
   const healthScore = crawledPages.length === 0 ? null : auditSummary.healthScore;
+
+  // Load persisted project, latest D1 crawl, and GSC status on mount
+  useEffect(() => {
+    let cancelled = false;
+    async function hydrateFromD1() {
+      try {
+        const res = await fetch('/api/seo-suite/projects');
+        if (res.ok) {
+          const data = await res.json();
+          const first = Array.isArray(data?.projects) ? data.projects[0] : null;
+          if (first && !cancelled) {
+            setProjectId(first.id);
+            setProjectName(first.name);
+            setDomainUrl(first.primary_domain);
+            setProjectStatusMsg('Loaded persisted project from Cloudflare D1.');
+            const crawlRes = await fetch(`/api/seo-suite/crawl?projectId=${encodeURIComponent(first.id)}`);
+            if (crawlRes.ok && !cancelled) {
+              const cData = await crawlRes.json();
+              if (Array.isArray(cData.pages)) setCrawledPages(cData.pages);
+              if (Array.isArray(cData.issues)) setPersistedIssues(cData.issues);
+              if (cData.crawl) {
+                setCrawlProgress({
+                  crawlId: cData.crawl.id,
+                  status: cData.crawl.status,
+                  progressPct: cData.progressPct ?? 100,
+                  pagesCrawled: cData.crawl.pages_crawled ?? 0,
+                  pageLimit: cData.crawl.page_limit ?? 50,
+                });
+              }
+            }
+          }
+        }
+      } catch {
+        // D1 unavailable in static dev
+      }
+
+      try {
+        const gRes = await fetch('/api/seo-suite/gsc');
+        if (gRes.ok && !cancelled) {
+          const gData = await gRes.json();
+          if (gData.connected) {
+            setGscConnected(true);
+            setGscSiteUrl(gData.siteUrl || null);
+            setGscStatusMsg(`Connected to Google Search Console (${gData.siteUrl || 'verified property'}).`);
+          }
+        }
+      } catch {
+        // ignore
+      }
+    }
+    hydrateFromD1();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function saveProjectToD1() {
+    setProjectSaving(true);
+    setProjectStatusMsg(null);
+    try {
+      const res = await fetch('/api/seo-suite/projects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: projectName, url: domainUrl }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      if (data.project?.id) setProjectId(data.project.id);
+      setProjectStatusMsg(data.updated ? 'Updated project in Cloudflare D1.' : 'Saved project to Cloudflare D1.');
+    } catch (err: any) {
+      setProjectStatusMsg(err?.message || 'Could not persist project to D1.');
+    } finally {
+      setProjectSaving(false);
+    }
+  }
 
   const keywordIdeas: HonestKeywordIdea[] = useMemo(
     () =>
@@ -193,20 +277,60 @@ export default function SeoSuiteApp() {
   const compQuota = checkFreeTierQuota('competitors', competitors.length);
   const aiQuota = checkFreeTierQuota('ai_prompts', aiPrompts.length);
 
+  async function pollCrawlStatus(crawlId: string) {
+    for (let attempt = 0; attempt < 90; attempt++) {
+      await new Promise((r) => setTimeout(r, 2000));
+      const res = await fetch(`/api/seo-suite/crawl?id=${encodeURIComponent(crawlId)}`);
+      if (!res.ok) break;
+      const data = await res.json();
+      if (data.crawl) {
+        setCrawlProgress({
+          crawlId: data.crawl.id,
+          status: data.crawl.status,
+          progressPct: data.progressPct ?? 0,
+          pagesCrawled: data.crawl.pages_crawled ?? 0,
+          pageLimit: data.crawl.page_limit ?? crawlLimit,
+        });
+      }
+      if (Array.isArray(data.pages)) setCrawledPages(data.pages);
+      if (Array.isArray(data.issues)) setPersistedIssues(data.issues);
+      if (data.crawl?.status === 'completed' || data.crawl?.status === 'failed') {
+        if (data.crawl?.status === 'failed') {
+          setCrawlError('Crawl job failed. Check target URL accessibility.');
+        }
+        break;
+      }
+    }
+  }
+
   async function runCrawl() {
     setCrawling(true);
     setCrawlError(null);
+    setPersistedIssues(null);
     try {
       const res = await fetch('/api/seo-suite/crawl', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: domainUrl, pageLimit: Math.min(crawlLimit, 25) }),
+        body: JSON.stringify({ url: domainUrl, projectId, pageLimit: Math.max(1, Math.min(crawlLimit, 500)) }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      setCrawledPages(Array.isArray(data.pages) ? data.pages : []);
-      setBlockedByRobots(Array.isArray(data.blockedByRobots) ? data.blockedByRobots : []);
-      setActiveScreen('crawl-results');
+      if (!res.ok && res.status !== 202) throw new Error(data.error || `HTTP ${res.status}`);
+
+      if (res.status === 202 && data.crawlId) {
+        setCrawlProgress({
+          crawlId: data.crawlId,
+          status: 'queued',
+          progressPct: 0,
+          pagesCrawled: 0,
+          pageLimit: data.pageLimit || crawlLimit,
+        });
+        setActiveScreen('crawl-results');
+        await pollCrawlStatus(data.crawlId);
+      } else {
+        setCrawledPages(Array.isArray(data.pages) ? data.pages : []);
+        setBlockedByRobots(Array.isArray(data.blockedByRobots) ? data.blockedByRobots : []);
+        setActiveScreen('crawl-results');
+      }
     } catch (err: any) {
       setCrawlError(err?.message || 'Crawl request failed.');
     } finally {
@@ -249,6 +373,26 @@ export default function SeoSuiteApp() {
       setBlError(err?.message || 'Backlink lookup failed.');
     } finally {
       setBlLoading(false);
+    }
+  }
+
+  async function loadLiveGscQueries() {
+    setGscLoading(true);
+    setGscStatusMsg('Fetching real queries & pages from Google Search Console...');
+    try {
+      const res = await fetch('/api/seo-suite/gsc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'query', siteUrl: gscSiteUrl }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      setGscRows(Array.isArray(data.rows) ? data.rows : []);
+      setGscStatusMsg(`Loaded ${data.rowCount ?? 0} real GSC query/page rows (${data.startDate} to ${data.endDate}).`);
+    } catch (err: any) {
+      setGscStatusMsg(err?.message || 'Failed to fetch live GSC data.');
+    } finally {
+      setGscLoading(false);
     }
   }
 
@@ -474,6 +618,15 @@ export default function SeoSuiteApp() {
                     className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm"
                   />
                 </label>
+                <button
+                  type="button"
+                  disabled={projectSaving}
+                  onClick={saveProjectToD1}
+                  className="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold disabled:opacity-50"
+                >
+                  {projectSaving ? 'Saving to D1...' : 'Save Project to D1'}
+                </button>
+                {projectStatusMsg && <p className="text-xs text-slate-600 dark:text-slate-300">{projectStatusMsg}</p>}
               </div>
             </div>
           )}
@@ -485,7 +638,7 @@ export default function SeoSuiteApp() {
                 <DataSourceBadge source="Public crawl data" />
               </div>
               <p className="text-xs text-slate-500">
-                Respects robots.txt, follows internal links only, checks 21 audit rules, and blocks private/internal SSRF hosts.
+                Respects robots.txt, follows internal links only, runs asynchronously (up to 500 pages) with D1 progress &amp; issue storage, and blocks private/internal SSRF hosts.
               </p>
               <div className="grid sm:grid-cols-3 gap-3">
                 <input
@@ -497,9 +650,9 @@ export default function SeoSuiteApp() {
                 <input
                   type="number"
                   min={1}
-                  max={25}
+                  max={500}
                   value={crawlLimit}
-                  onChange={(e) => setCrawlLimit(Number(e.target.value) || 10)}
+                  onChange={(e) => setCrawlLimit(Number(e.target.value) || 50)}
                   className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm"
                 />
               </div>
@@ -509,8 +662,13 @@ export default function SeoSuiteApp() {
                 onClick={runCrawl}
                 className="px-5 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-bold disabled:opacity-50"
               >
-                {crawling ? 'Crawling pages...' : 'Start Live Crawl'}
+                {crawling ? 'Crawl Running (Queued)...' : `Start ${crawlLimit}-Page Queued Crawl`}
               </button>
+              {crawlProgress && (
+                <p className="text-xs text-brand-600 font-semibold">
+                  Job {crawlProgress.crawlId.slice(0, 8)} — Status: {crawlProgress.status} ({crawlProgress.pagesCrawled}/{crawlProgress.pageLimit} pages, {crawlProgress.progressPct}%)
+                </p>
+              )}
               {crawlError && <p className="text-xs text-red-600 font-semibold">{crawlError}</p>}
             </div>
           )}
@@ -604,8 +762,18 @@ export default function SeoSuiteApp() {
                   onClick={checkGscOAuth}
                   className="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold"
                 >
-                  Connect GSC OAuth
+                  {gscConnected ? 'Reconnect GSC OAuth' : 'Connect GSC OAuth'}
                 </button>
+                {gscConnected && (
+                  <button
+                    type="button"
+                    disabled={gscLoading}
+                    onClick={loadLiveGscQueries}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-50"
+                  >
+                    {gscLoading ? 'Loading GSC...' : 'Load Live GSC Queries & Pages'}
+                  </button>
+                )}
                 <label className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer">
                   Upload Official GSC CSV
                   <input type="file" accept=".csv" onChange={handleGscCsvUpload} className="hidden" />
